@@ -1,0 +1,67 @@
+name: CI
+on: [push, pull_request]
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_USER: spendsense, POSTGRES_PASSWORD: spendsense, POSTGRES_DB: spendsense_test }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U spendsense" --health-interval 5s --health-retries 20
+    defaults: { run: { working-directory: backend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13", cache: pip }
+      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr
+      - run: pip install -r requirements-dev.txt
+      # Migrations run as the owner; the tests run as the least-privilege role under RLS.
+      - run: python -m pytest -q
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: frontend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: npm ci
+      - run: npx tsc -p tsconfig.app.json --noEmit
+      - run: npm run build
+      - name: Nothing loads from the internet (air-gapped mode, no CDNs or trackers)
+        run: |
+          ! grep -rEn "(src|href)=[\"']?https?://|url\([\"']?https?://" dist --include=*.html --include=*.css
+          ! grep -rEil "googleapis|gstatic|cdn\.jsdelivr|unpkg\.com|cdnjs|google-analytics|googletagmanager|sentry\.io|segment\.io|plausible|hotjar|mixpanel" dist
+
+
+  images:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: nginx config is valid
+        run: docker run --rm --add-host backend:127.0.0.1 -v "$PWD/deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro" nginx:1.27-alpine nginx -t
+      - name: Install with the one-command setup (generates every secret)
+        run: ./scripts/setup.sh
+      - run: python3 scripts/smoke_test.py --url http://localhost:8080
+      - name: The app connects as the least-privilege role, under row-level security
+        run: |
+          docker compose exec -T backend python -c "
+          from sqlalchemy import text; from app.core.database import SessionLocal
+          with SessionLocal() as db:
+              assert db.execute(text('select current_user')).scalar() == 'spendsense_app'
+              assert db.execute(text('select count(*) from users')).scalar() == 0  # unscoped: nothing visible
+          print('ok')"
+      - name: Back up, verify, restore
+        run: |
+          python3 scripts/smoke_test.py --url http://localhost:8080 --keep
+          ./scripts/backup.sh --keep 14
+          ./scripts/backup.sh --verify "$(ls -d backups/20* | tail -1)"
+          echo RESTORE | ./scripts/restore.sh "$(ls -d backups/20* | tail -1)"
+          for i in $(seq 60); do curl -fsS http://localhost:8080/api/health && break; sleep 2; done
+          python3 scripts/smoke_test.py --url http://localhost:8080
+      - name: Housekeeping runs
+        run: docker compose exec -T backend python -m app.maintenance
+      - if: failure()
+        run: docker compose logs

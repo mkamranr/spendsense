@@ -1,0 +1,42 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --canvas: 246 247 251;
+    --surface: 255 255 255;
+    --line: 236 238 245;
+    --ink: 23 23 43;
+    --muted: 107 110 128;
+    --tile-lavender: 243 241 254;
+    --tile-mint: 236 249 242;
+    --tile-peach: 255 242 233;
+    --tile-sky: 236 244 254;
+    color-scheme: light;
+  }
+  .dark {
+    --canvas: 17 17 34;
+    --surface: 26 26 48;
+    --line: 44 44 74;
+    --ink: 236 236 248;
+    --muted: 150 152 178;
+    --tile-lavender: 40 36 78;
+    --tile-mint: 24 52 46;
+    --tile-peach: 60 40 32;
+    --tile-sky: 26 42 66;
+    color-scheme: dark;
+  }
+  html, body, #root { height: 100%; }
+  body { @apply bg-canvas text-ink font-sans antialiased; }
+  .tabular { font-variant-numeric: tabular-nums; }
+}
+
+@layer components {
+  .card { @apply rounded-2xl border border-line bg-surface shadow-card; }
+  .input {
+    @apply h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink placeholder:text-muted/70
+      focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-500/20;
+  }
+  .label { @apply mb-1.5 block text-sm font-medium text-ink; }
+}

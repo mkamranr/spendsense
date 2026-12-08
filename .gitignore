@@ -1,0 +1,31 @@
+# Dependencies and builds
+node_modules/
+dist/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.tsbuildinfo
+*.egg-info/
+
+# Secrets and local configuration: never commit .env (it holds generated passwords and keys)
+.env
+.env.*
+!.env.example
+
+# Your data: statements, generated files and backups contain personal financial information
+data/
+backups/
+*.dump
+dump.rdb
+
+# Editors and OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+*.log

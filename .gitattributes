@@ -1,0 +1,8 @@
+# Shell scripts must keep Unix line endings to run inside Linux containers
+*.sh text eol=lf
+backend/docker-entrypoint.sh text eol=lf
+*.py text eol=lf
+*.pdf binary
+*.xlsx binary
+*.png binary
+*.jpg binary

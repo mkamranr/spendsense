@@ -1,0 +1,117 @@
+name: spendsense
+
+x-backend-env: &backend-env
+    SPENDSENSE_ENVIRONMENT: production
+    # The app connects as the least-privilege role (row-level security applies); only
+    # the backend's migration step uses the owner (see backend.environment below).
+    SPENDSENSE_DATABASE_URL: postgresql+psycopg://spendsense_app:${SPENDSENSE_APP_DB_PASSWORD:?run scripts/setup.sh to add SPENDSENSE_APP_DB_PASSWORD to .env}@postgres:5432/spendsense
+    SPENDSENSE_REDIS_URL: redis://redis:6379/0
+    SPENDSENSE_JWT_SECRET: ${SPENDSENSE_JWT_SECRET:?set SPENDSENSE_JWT_SECRET in .env}
+    SPENDSENSE_ENCRYPTION_KEY: ${SPENDSENSE_ENCRYPTION_KEY:-}
+    SPENDSENSE_COOKIE_SECURE: ${SPENDSENSE_COOKIE_SECURE:-false}
+    SPENDSENSE_STORAGE_DIR: /data/statements
+    SPENDSENSE_LOG_LEVEL: ${SPENDSENSE_LOG_LEVEL:-INFO}
+    SPENDSENSE_MAINTENANCE_INTERVAL_MINUTES: ${SPENDSENSE_MAINTENANCE_INTERVAL_MINUTES:-60}
+
+x-backend: &backend
+  build: ./backend
+  image: spendsense-backend:local
+  environment: *backend-env
+  volumes: [statements:/data/statements]
+  extra_hosts: ["host.docker.internal:host-gateway"]   # reach a model running on the host (LM Studio, host Ollama)
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  pids_limit: 256
+
+services:
+  nginx:
+    build: { context: ., dockerfile: frontend/Dockerfile }
+    image: spendsense-web:local
+    ports: ["${SPENDSENSE_BIND:-127.0.0.1}:${SPENDSENSE_PORT:-8080}:80"]
+    depends_on: { backend: { condition: service_healthy } }
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+
+  backend:
+    <<: *backend
+    command: ["api"]
+    environment:
+      <<: *backend-env
+      SPENDSENSE_MIGRATION_DATABASE_URL: postgresql+psycopg://spendsense:${POSTGRES_PASSWORD:?run scripts/setup.sh or set POSTGRES_PASSWORD in .env}@postgres:5432/spendsense
+    mem_limit: ${SPENDSENSE_API_MEMORY:-768m}
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health', timeout=4)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  worker:
+    <<: *backend
+    command: ["worker"]
+    mem_limit: ${SPENDSENSE_WORKER_MEMORY:-1536m}   # OCR of a long scanned statement is the heaviest job
+    depends_on:
+      backend: { condition: service_healthy }   # migrations have run
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: spendsense
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: spendsense
+    volumes: [pgdata:/var/lib/postgresql/data]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U spendsense -d spendsense"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: [redisdata:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  # Optional daily backups to ./backups:  docker compose --profile backup up -d
+  # Keeps SPENDSENSE_BACKUP_KEEP days (default 14). Same format as scripts/backup.sh, so
+  # scripts/restore.sh restores either.
+  backup:
+    image: postgres:16-alpine
+    profiles: ["backup"]
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      KEEP: ${SPENDSENSE_BACKUP_KEEP:-14}
+      AT: ${SPENDSENSE_BACKUP_TIME:-02:30}
+    volumes:
+      - statements:/data/statements:ro
+      - ./backups:/backups
+      - ./scripts/backup-loop.sh:/backup-loop.sh:ro
+    entrypoint: ["sh", "/backup-loop.sh"]
+    depends_on: { postgres: { condition: service_healthy } }
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  # Optional local LLM:  docker compose --profile ai up -d   then   docker compose exec ollama ollama pull <model>
+  # In SpendSense: Settings → LLM Settings → Ollama (base URL http://ollama:11434/v1)
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["ai"]
+    volumes: [ollama:/root/.ollama]
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  redisdata:
+  statements:
+  ollama:

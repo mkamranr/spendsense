@@ -1,0 +1,33 @@
+name: Release
+# Tag a version (git tag v1.0.0 && git push --tags) to test it and publish an offline
+# installation bundle as a GitHub release asset.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Install and smoke-test this version
+        run: ./scripts/setup.sh && python3 scripts/smoke_test.py --url http://localhost:8080
+      - name: Build the offline bundle
+        run: ./scripts/make_offline_bundle.sh
+      - name: Test the bundle on a clean Docker (images removed, network unused)
+        run: |
+          docker compose down -v
+          docker image rm -f spendsense-backend:local spendsense-web:local postgres:16-alpine redis:7-alpine
+          mkdir /tmp/offline && tar -xzf dist/spendsense-offline-*.tar.gz -C /tmp/offline
+          cd /tmp/offline/spendsense-offline-* && ./install.sh
+          python3 scripts/smoke_test.py --url http://localhost:8080
+      - name: Publish
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          (cd dist && sha256sum spendsense-offline-*.tar.gz > SHA256SUMS.txt)
+          gh release create "$GITHUB_REF_NAME" dist/spendsense-offline-*.tar.gz dist/SHA256SUMS.txt \
+            --title "SpendSense $GITHUB_REF_NAME" --notes "Install: see DEPLOY.md. Offline: tar -xzf the bundle, then ./install.sh"
