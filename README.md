@@ -3,6 +3,9 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/mkamranr/spendsense/actions/workflows/ci.yml"><img src="https://github.com/mkamranr/spendsense/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="https://github.com/mkamranr/spendsense/actions/workflows/release.yml"><img src="https://github.com/mkamranr/spendsense/actions/workflows/release.yml/badge.svg" alt="Release"></a>
+  <a href="https://github.com/mkamranr/spendsense/releases/latest"><img src="https://img.shields.io/github/v/release/mkamranr/spendsense?color=5B4FE0" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-5B4FE0" alt="MIT license"></a>
   <img src="https://img.shields.io/badge/python-3.13-3776AB?logo=python&logoColor=white" alt="Python 3.13">
   <img src="https://img.shields.io/badge/react-19-149ECA?logo=react&logoColor=white" alt="React 19">
