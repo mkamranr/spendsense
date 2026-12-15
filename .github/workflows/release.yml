@@ -29,5 +29,10 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           (cd dist && sha256sum spendsense-offline-*.tar.gz > SHA256SUMS.txt)
-          gh release create "$GITHUB_REF_NAME" dist/spendsense-offline-*.tar.gz dist/SHA256SUMS.txt \
-            --title "SpendSense $GITHUB_REF_NAME" --notes "Install: see DEPLOY.md. Offline: tar -xzf the bundle, then ./install.sh"
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            # Release already exists (e.g. created with notes by hand): just attach the bundle.
+            gh release upload "$GITHUB_REF_NAME" dist/spendsense-offline-*.tar.gz dist/SHA256SUMS.txt --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/spendsense-offline-*.tar.gz dist/SHA256SUMS.txt \
+              --title "SpendSense $GITHUB_REF_NAME" --notes "Install: see DEPLOY.md. Offline: tar -xzf the bundle, then ./install.sh"
+          fi

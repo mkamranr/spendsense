@@ -14,8 +14,9 @@ docker compose up -d postgres
 docker compose stop nginx backend worker
 docker compose exec -T postgres pg_restore -U spendsense -d spendsense --clean --if-exists --no-owner --no-privileges < "$src/spendsense.dump"
 if [[ -f "$src/statements.tgz" ]]; then
-  docker compose run --rm --no-deps -T -v "$(pwd)/$src:/backup" --entrypoint sh backend \
-    -c 'rm -rf /data/statements/* && tar -xzf /backup/statements.tgz -C /data'
+  # Stream through stdin: the container user (uid 10001) can't read the host's private backup files.
+  docker compose run --rm --no-deps -T --entrypoint sh backend \
+    -c 'rm -rf /data/statements/* && tar -xzf - -C /data' < "$src/statements.tgz"
 fi
 docker compose up -d   # the backend re-applies migrations, the app role and its grants
 echo "Restored from $src."

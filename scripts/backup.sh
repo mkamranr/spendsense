@@ -34,8 +34,8 @@ out="backups/$ts"
 mkdir -p "$out"
 chmod 700 "$out"
 docker compose exec -T postgres pg_dump -U spendsense -Fc spendsense > "$out/spendsense.dump"
-docker compose run --rm --no-deps -T -v "$(pwd)/$out:/backup" --entrypoint sh backend \
-  -c 'tar -czf /backup/statements.tgz -C /data statements'
+# Stream through stdout: the container user (uid 10001) can't write into the host's private backup dir.
+docker compose run --rm --no-deps -T --entrypoint tar backend -czf - -C /data statements > "$out/statements.tgz"
 (cd "$out" && sha256sum spendsense.dump statements.tgz > SHA256SUMS)
 chmod 600 "$out"/*
 echo "Backup written to $out (contains financial data: keep it private, and keep .env with it)."
