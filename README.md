@@ -119,8 +119,8 @@ Every push to `main` and every release publishes multi-arch (amd64/arm64) images
 
 | Image | Tags |
 |---|---|
-| [`ghcr.io/mkamranr/spendsense-backend`](https://github.com/mkamranr/spendsense/pkgs/container/spendsense-backend) | `latest`, `1.0.0`, `1.0`, `edge`, `sha-<commit>` |
-| [`ghcr.io/mkamranr/spendsense-web`](https://github.com/mkamranr/spendsense/pkgs/container/spendsense-web) | `latest`, `1.0.0`, `1.0`, `edge`, `sha-<commit>` |
+| [`ghcr.io/mkamranr/spendsense-backend`](https://github.com/mkamranr/spendsense/pkgs/container/spendsense-backend) | `latest`, `1.0.1`, `1.0`, `edge`, `sha-<commit>` |
+| [`ghcr.io/mkamranr/spendsense-web`](https://github.com/mkamranr/spendsense/pkgs/container/spendsense-web) | `latest`, `1.0.1`, `1.0`, `edge`, `sha-<commit>` |
 
 ```bash
 docker pull ghcr.io/mkamranr/spendsense-backend:latest
