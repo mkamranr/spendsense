@@ -1,5 +1,6 @@
 # Built with the repository root as context (see docker-compose.yml).
-FROM node:22-alpine AS build
+# The build stage outputs static files, so it runs natively even for multi-arch images.
+FROM --platform=$BUILDPLATFORM node:22-alpine AS build
 WORKDIR /app
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci

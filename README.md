@@ -4,6 +4,8 @@
 
 <p align="center">
   <a href="https://github.com/mkamranr/spendsense/actions/workflows/ci.yml"><img src="https://github.com/mkamranr/spendsense/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="https://github.com/mkamranr/spendsense/actions/workflows/cd.yml"><img src="https://github.com/mkamranr/spendsense/actions/workflows/cd.yml/badge.svg" alt="CD"></a>
+  <a href="https://github.com/mkamranr/spendsense/pkgs/container/spendsense-backend"><img src="https://img.shields.io/badge/ghcr.io-images-2496ED?logo=docker&logoColor=white" alt="Docker images"></a>
   <a href="https://github.com/mkamranr/spendsense/actions/workflows/release.yml"><img src="https://github.com/mkamranr/spendsense/actions/workflows/release.yml/badge.svg" alt="Release"></a>
   <a href="https://github.com/mkamranr/spendsense/releases/latest"><img src="https://img.shields.io/github/v/release/mkamranr/spendsense?color=5B4FE0" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-5B4FE0" alt="MIT license"></a>
@@ -110,6 +112,23 @@ make backup   # database and files to ./backups
 ```
 
 HTTPS, backups, offline (air-gapped) installs and troubleshooting are covered in **[DEPLOY.md](DEPLOY.md)**.
+
+### Prebuilt images
+
+Every push to `main` and every release publishes multi-arch (amd64/arm64) images to GitHub Container Registry, so you can skip the local build:
+
+| Image | Tags |
+|---|---|
+| [`ghcr.io/mkamranr/spendsense-backend`](https://github.com/mkamranr/spendsense/pkgs/container/spendsense-backend) | `latest`, `1.0.0`, `1.0`, `edge`, `sha-<commit>` |
+| [`ghcr.io/mkamranr/spendsense-web`](https://github.com/mkamranr/spendsense/pkgs/container/spendsense-web) | `latest`, `1.0.0`, `1.0`, `edge`, `sha-<commit>` |
+
+```bash
+docker pull ghcr.io/mkamranr/spendsense-backend:latest
+docker pull ghcr.io/mkamranr/spendsense-web:latest
+docker tag ghcr.io/mkamranr/spendsense-backend:latest spendsense-backend:local
+docker tag ghcr.io/mkamranr/spendsense-web:latest spendsense-web:local
+./scripts/setup.sh --no-build
+```
 
 ## Privacy and security
 
